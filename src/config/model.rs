@@ -74,6 +74,16 @@ pub enum ToastHerdrPosition {
     BottomRight,
 }
 
+// [fork:bottom-tabs] Position of the workspace tab bar. Isolated addition; keep
+// this block self-contained so upstream rebases never touch it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TabBarPosition {
+    #[default]
+    Top,
+    Bottom,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum ToastClipboardPosition {
@@ -775,6 +785,9 @@ pub struct UiConfig {
     pub confirm_close: bool,
     /// Ask for a tab name before creating a new tab. Default: true.
     pub prompt_new_tab_name: bool,
+    /// [fork:bottom-tabs] Tab bar position: "top" (default) or "bottom".
+    #[serde(default)]
+    pub tab_bar_position: TabBarPosition,
     /// Draw borders around split panes. Default: true.
     pub pane_borders: bool,
     /// Keep split panes visually separated instead of sharing divider borders. Default: true.
@@ -968,6 +981,7 @@ impl Default for UiConfig {
             mouse_scroll_lines: None,
             confirm_close: true,
             prompt_new_tab_name: true,
+            tab_bar_position: TabBarPosition::Top,
             pane_borders: true,
             pane_gaps: true,
             show_agent_labels_on_pane_borders: false,

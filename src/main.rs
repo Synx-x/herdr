@@ -272,6 +272,9 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Set false to create tabs immediately with generated names.
 # prompt_new_tab_name = true
 
+# [fork:bottom-tabs] Position of the workspace tab bar: "top" (default) or "bottom".
+# tab_bar_position = "top"
+
 # Draw borders around split panes.
 # pane_borders = true
 

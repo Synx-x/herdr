@@ -1362,6 +1362,8 @@ pub struct AppState {
     pub mouse_scroll_lines: usize,
     pub confirm_close: bool,
     pub prompt_new_tab_name: bool,
+    // [fork:bottom-tabs] mirrors config.ui.tab_bar_position
+    pub tab_bar_position: crate::config::TabBarPosition,
     pub pane_borders: bool,
     pub pane_gaps: bool,
     pub show_agent_labels_on_pane_borders: bool,
@@ -1718,6 +1720,7 @@ impl AppState {
             mouse_scroll_lines: crate::config::DEFAULT_MOUSE_SCROLL_LINES,
             confirm_close: true,
             prompt_new_tab_name: true,
+            tab_bar_position: crate::config::TabBarPosition::Top,
             pane_borders: true,
             pane_gaps: false,
             show_agent_labels_on_pane_borders: false,

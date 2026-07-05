@@ -168,6 +168,32 @@ fn resize_background_tab_panes_to_terminal_area(
     }
 }
 
+// [fork:bottom-tabs] Split main area into (tab_bar_rect, terminal_area) honoring
+// the configured tab bar position. Kept as a standalone helper so the fork's only
+// churn-prone edit is the single call site in compute_view_internal; upstream
+// rebases cannot conflict on a function name that does not exist upstream.
+fn split_tab_and_terminal(
+    main_area: Rect,
+    has_tabs: bool,
+    position: crate::config::TabBarPosition,
+) -> (Rect, Rect) {
+    if !(has_tabs && main_area.height > 1) {
+        return (Rect::default(), main_area);
+    }
+    match position {
+        crate::config::TabBarPosition::Top => {
+            let [tab_bar_rect, terminal_area] =
+                Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(main_area);
+            (tab_bar_rect, terminal_area)
+        }
+        crate::config::TabBarPosition::Bottom => {
+            let [terminal_area, tab_bar_rect] =
+                Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(main_area);
+            (tab_bar_rect, terminal_area)
+        }
+    }
+}
+
 fn compute_view_internal(
     app: &mut AppState,
     terminal_runtimes: &TerminalRuntimeRegistry,
@@ -191,13 +217,9 @@ fn compute_view_internal(
         Layout::horizontal([Constraint::Length(sidebar_w), Constraint::Min(1)]).areas(area);
 
     let has_tabs = app.active.and_then(|i| app.workspaces.get(i)).is_some();
-    let (tab_bar_rect, terminal_area) = if has_tabs && main_area.height > 1 {
-        let [tab_bar_rect, terminal_area] =
-            Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(main_area);
-        (tab_bar_rect, terminal_area)
-    } else {
-        (Rect::default(), main_area)
-    };
+    // [fork:bottom-tabs] logic lives in split_tab_and_terminal (isolated helper).
+    let (tab_bar_rect, terminal_area) =
+        split_tab_and_terminal(main_area, has_tabs, app.tab_bar_position);
 
     if !app.sidebar_collapsed {
         app.workspace_scroll = normalized_workspace_scroll(app, sidebar_area, app.workspace_scroll);
@@ -544,6 +566,29 @@ mod tests {
     use super::keybind_help::keybind_help_groups;
     use super::scrollbar::scrollbar_thumb;
     use super::*;
+
+    // [fork:bottom-tabs] geometry proof: tab bar lands at top vs bottom row.
+    #[test]
+    fn split_tab_and_terminal_honors_position() {
+        use crate::config::TabBarPosition;
+        let main = Rect::new(0, 0, 80, 24);
+        let (tab_top, term_top) = split_tab_and_terminal(main, true, TabBarPosition::Top);
+        assert_eq!(tab_top.y, 0, "top: tab bar at first row");
+        assert_eq!(term_top.y, 1, "top: terminal below tab bar");
+        assert_eq!(tab_top.height, 1);
+
+        let (tab_bot, term_bot) = split_tab_and_terminal(main, true, TabBarPosition::Bottom);
+        assert_eq!(tab_bot.y, 23, "bottom: tab bar on last row");
+        assert_eq!(term_bot.y, 0, "bottom: terminal starts at top");
+        assert_eq!(tab_bot.height, 1);
+        assert_eq!(term_bot.height, 23);
+
+        // no tabs -> full area to terminal, empty tab rect (both positions)
+        let (tab_none, term_none) =
+            split_tab_and_terminal(main, false, TabBarPosition::Bottom);
+        assert_eq!(tab_none, Rect::default());
+        assert_eq!(term_none, main);
+    }
     use crate::{app::state::ViewLayout, layout::PaneInfo, workspace::Workspace};
     use ratatui::style::Color;
     use ratatui::{backend::TestBackend, Terminal};
