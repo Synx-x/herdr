@@ -489,6 +489,28 @@ impl Palette {
         }
     }
 
+    /// Hermes Agent — dark terminal palette sampled from Hermes Agent UI.
+    pub fn hermes_agent() -> Self {
+        Self {
+            accent: Color::Rgb(127, 255, 0), // chartreuse (#7fff00) — tabs, borders, sidebar accent
+            panel_bg: Color::Rgb(0, 0, 0), // pure black — titlebar + status bar base
+            surface0: Color::Rgb(15, 15, 24), // subtle lift for inactive tabs / selected rows
+            surface1: Color::Rgb(20, 20, 42),
+            surface_dim: Color::Rgb(0, 0, 0), // pure black — sidebar base
+            overlay0: Color::Rgb(122, 122, 122),
+            overlay1: Color::Rgb(154, 150, 142),
+            text: Color::Rgb(232, 228, 220),
+            subtext0: Color::Rgb(192, 188, 180),
+            mauve: Color::Rgb(167, 139, 250),
+            green: Color::Rgb(127, 255, 0), // chartreuse (#7fff00) — idle/done text
+            yellow: Color::Rgb(255, 215, 0),
+            red: Color::Rgb(239, 83, 80),
+            blue: Color::Rgb(96, 165, 250),
+            teal: Color::Rgb(127, 255, 0), // chartreuse (#7fff00)
+            peach: Color::Rgb(255, 191, 0),
+        }
+    }
+
     /// Resolve a theme by name. Returns None for unknown names.
     pub fn from_name(name: &str) -> Option<Self> {
         match name.to_lowercase().replace([' ', '_'], "-").as_str() {
@@ -510,6 +532,7 @@ impl Palette {
             "rose-pine" | "rosepine" => Some(Self::rose_pine()),
             "rose-pine-dawn" | "rosepine-dawn" | "dawn" => Some(Self::rose_pine_dawn()),
             "vesper" => Some(Self::vesper()),
+            "hermes-agent" | "hermes" | "hermes-green" => Some(Self::hermes_agent()),
             _ => None,
         }
     }
@@ -909,6 +932,7 @@ pub const THEME_NAMES: &[&str] = &[
     "catppuccin",
     "catppuccin-latte",
     "terminal",
+    "hermes-agent",
     "tokyo-night",
     "tokyo-night-day",
     "dracula",
@@ -1363,6 +1387,8 @@ pub struct AppState {
     pub mouse_scroll_lines: usize,
     pub confirm_close: bool,
     pub prompt_new_tab_name: bool,
+    // [fork:bottom-tabs] mirrors config.ui.tab_bar_position
+    pub tab_bar_position: crate::config::TabBarPosition,
     pub pane_borders: bool,
     pub pane_gaps: bool,
     pub show_agent_labels_on_pane_borders: bool,
@@ -1721,6 +1747,7 @@ impl AppState {
             mouse_scroll_lines: crate::config::DEFAULT_MOUSE_SCROLL_LINES,
             confirm_close: true,
             prompt_new_tab_name: true,
+            tab_bar_position: crate::config::TabBarPosition::Top,
             pane_borders: true,
             pane_gaps: false,
             show_agent_labels_on_pane_borders: false,
@@ -2167,6 +2194,16 @@ mod tests {
     #[test]
     fn light_theme_aliases_resolve() {
         for name in ["light", "latte", "tokyo-day", "onelight", "lotus", "dawn"] {
+            assert!(
+                Palette::from_name(name).is_some(),
+                "theme should resolve: {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn hermes_agent_theme_aliases_resolve() {
+        for name in ["hermes-agent", "hermes", "hermes-green"] {
             assert!(
                 Palette::from_name(name).is_some(),
                 "theme should resolve: {name}"
