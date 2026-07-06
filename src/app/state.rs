@@ -532,7 +532,7 @@ impl Palette {
             "rose-pine" | "rosepine" => Some(Self::rose_pine()),
             "rose-pine-dawn" | "rosepine-dawn" | "dawn" => Some(Self::rose_pine_dawn()),
             "vesper" => Some(Self::vesper()),
-            "hermes-agent" | "hermes" | "hermes-green" => Some(Self::hermes_agent()),
+            "chartreuse" | "hermes-agent" | "hermes" | "hermes-green" => Some(Self::hermes_agent()),
             _ => None,
         }
     }
