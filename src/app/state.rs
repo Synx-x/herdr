@@ -489,6 +489,27 @@ impl Palette {
         }
     }
 
+    pub fn hermes_agent() -> Self {
+        Self {
+            accent: Color::Rgb(127, 255, 0), // chartreuse (#7fff00) — tabs, borders, sidebar accent
+            panel_bg: Color::Rgb(0, 0, 0), // pure black — titlebar + status bar base
+            surface0: Color::Rgb(15, 15, 24), // subtle lift for inactive tabs / selected rows
+            surface1: Color::Rgb(20, 20, 42),
+            surface_dim: Color::Rgb(0, 0, 0), // pure black — sidebar base
+            overlay0: Color::Rgb(122, 122, 122),
+            overlay1: Color::Rgb(154, 150, 142),
+            text: Color::Rgb(232, 228, 220),
+            subtext0: Color::Rgb(192, 188, 180),
+            mauve: Color::Rgb(167, 139, 250),
+            green: Color::Rgb(127, 255, 0), // chartreuse (#7fff00) — idle/done text
+            yellow: Color::Rgb(255, 215, 0),
+            red: Color::Rgb(239, 83, 80),
+            blue: Color::Rgb(96, 165, 250),
+            teal: Color::Rgb(127, 255, 0), // chartreuse (#7fff00)
+            peach: Color::Rgb(255, 191, 0),
+        }
+    }
+
     /// Resolve a theme by name. Returns None for unknown names.
     pub fn from_name(name: &str) -> Option<Self> {
         match name.to_lowercase().replace([' ', '_'], "-").as_str() {
@@ -510,6 +531,7 @@ impl Palette {
             "rose-pine" | "rosepine" => Some(Self::rose_pine()),
             "rose-pine-dawn" | "rosepine-dawn" | "dawn" => Some(Self::rose_pine_dawn()),
             "vesper" => Some(Self::vesper()),
+            "chartreuse" | "hermes-agent" | "hermes" | "hermes-green" => Some(Self::hermes_agent()),
             _ => None,
         }
     }
