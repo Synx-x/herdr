@@ -1,7 +1,9 @@
-# GitHub usernames, one per line.
-# Maintainers and trusted contributors can be listed here.
+# GitHub usernames that may submit implementation PRs, one per line.
+# This does not approve feature scope or grant maintainer authority; see .github/MAINTAINERS.
+ogulcancelik
+akbash-bot
+kangal-bot
 Edmund-a7
-naaive
 othavioquiliao
 edheltzel
 EYH0602
@@ -14,7 +16,6 @@ leeeanh
 ChihGodlee
 babymastodon
 cloudmanic
-kangal-bot
 Golden-Pigeon
 icedac
 LaneBirmingham
@@ -22,17 +23,14 @@ chenrui333
 wayneleelwc
 reobin
 wardpeet
-juliogc
 turgaybulut
 SunskyXH
 sf-jin-ku
 DeevsDeevs
 wbxl2000
-charliesbot
 udirom
 imrajyavardhan12
 dzevs
-igasmi
 minatoaquaMK2
 dmmulroy
 cullendotdev
@@ -41,5 +39,33 @@ arunoruto
 DevSrSouza
 ppggff
 TonyxSun
-akbash-bot
 liby
+kovalov
+tontinton
+badlogic
+carlesso
+joonhwan
+adamkrellenstein
+corrius
+yianL
+olafkfreund
+Pimpmuckl
+season179
+bioform
+patrick-xin
+we11adam
+kataokatsuki
+jondkinney
+kazunari-kamata
+VialFlorian
+HackAttack
+WakaTaira
+rhjoh
+art-wiedzmin
+ludoo
+MattJColes
+brabli
+aneym
+1jehuang
+dhh
+caner-akca
