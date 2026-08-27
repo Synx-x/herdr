@@ -562,6 +562,9 @@ impl Palette {
         Self {
             accent: Color::Rgb(127, 255, 0), // chartreuse (#7fff00) — tabs, borders, sidebar accent
             panel_bg: Color::Rgb(0, 0, 0), // pure black — titlebar + status bar base
+            sidebar_bg: Color::Rgb(0, 0, 0), // pure black, matches surface_dim's sidebar base
+            active_row_bg: Color::Rgb(15, 15, 24), // subtle lift for inactive tabs / selected rows
+            selection_bg: Color::Rgb(20, 20, 42), // one step brighter than active_row_bg
             surface0: Color::Rgb(15, 15, 24), // subtle lift for inactive tabs / selected rows
             surface1: Color::Rgb(20, 20, 42),
             surface_dim: Color::Rgb(0, 0, 0), // pure black — sidebar base
