@@ -315,6 +315,10 @@ impl App {
                 self.split_focused_pane_via_api(crate::api::schema::SplitDirection::Down);
                 leave_navigate_mode(&mut self.state);
             }
+            NavigateAction::EqualizePanes => {
+                self.equalize_panes_via_api();
+                leave_navigate_mode(&mut self.state);
+            }
             NavigateAction::ClosePane => {
                 if !self.close_focused_pane_via_api_requires_confirmation() {
                     leave_navigate_mode(&mut self.state);
@@ -507,6 +511,16 @@ impl App {
                 cwd: None,
                 focus: true,
                 env: Default::default(),
+            },
+        );
+    }
+
+    pub(crate) fn equalize_panes_via_api(&mut self) {
+        self.runtime_layout_equalize(
+            "tui.layout.equalize",
+            crate::api::schema::LayoutEqualizeParams {
+                tab_id: None,
+                pane_id: None,
             },
         );
     }
@@ -1252,6 +1266,7 @@ pub(crate) enum NavigateAction {
     SwapPaneRight,
     SplitVertical,
     SplitHorizontal,
+    EqualizePanes,
     ClosePane,
     EditScrollback,
     CopyMode,
@@ -1384,6 +1399,7 @@ fn action_for_key(
         (&kb.cycle_pane_previous, NavigateAction::CyclePanePrevious),
         (&kb.split_vertical, NavigateAction::SplitVertical),
         (&kb.split_horizontal, NavigateAction::SplitHorizontal),
+        (&kb.equalize_panes, NavigateAction::EqualizePanes),
         (&kb.close_pane, NavigateAction::ClosePane),
         (&kb.zoom, NavigateAction::Zoom),
         (&kb.resize_mode, NavigateAction::EnterResizeMode),
@@ -1579,6 +1595,10 @@ pub(super) fn execute_navigate_action_in_context(
         }
         NavigateAction::SplitHorizontal => {
             state.split_pane(terminal_runtimes, Direction::Vertical);
+            leave_navigate_mode(state);
+        }
+        NavigateAction::EqualizePanes => {
+            state.equalize_panes();
             leave_navigate_mode(state);
         }
         NavigateAction::ClosePane => {

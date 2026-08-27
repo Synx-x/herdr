@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "protocol": 16,
+  "protocol": 17,
   "schema_version": 1,
   "schemas": {
     "error_response": {
@@ -1737,6 +1737,24 @@
           "required": [
             "root"
           ],
+          "type": "object"
+        },
+        "LayoutEqualizeParams": {
+          "description": "Target for `layout.equalize`: redistributes every pane in the tab to equal\narea. Target resolution mirrors `layout.export` (tab_id, or pane_id, or the\nactive tab when both are omitted).",
+          "properties": {
+            "pane_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tab_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           "type": "object"
         },
         "LayoutExportParams": {
@@ -4443,6 +4461,22 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/LayoutSetSplitRatioParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "layout.equalize",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/LayoutEqualizeParams"
             }
           },
           "required": [

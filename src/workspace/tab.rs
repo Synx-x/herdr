@@ -339,7 +339,14 @@ impl Tab {
         let previous_focus = self.layout.focused();
         let new_id = match ratio {
             Some(ratio) => self.layout.split_focused_with_ratio(direction, ratio),
-            None => self.layout.split_focused(direction),
+            None => {
+                let id = self.layout.split_focused(direction);
+                // A default (non-ratio) split redistributes every pane evenly.
+                // Explicit-ratio splits (drag-move, restore, scripted --ratio)
+                // keep their requested ratio via the arm above.
+                self.layout.equalize();
+                id
+            }
         };
         let actual_cwd =
             cwd.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| "/".into()));

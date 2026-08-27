@@ -572,6 +572,17 @@ impl AppState {
             }
         }
     }
+
+    #[cfg(test)]
+    pub(crate) fn equalize_panes(&mut self) {
+        if let Some(tab) = self
+            .active
+            .and_then(|i| self.workspaces.get_mut(i))
+            .and_then(|ws| ws.active_tab_mut())
+        {
+            tab.layout.equalize();
+        }
+    }
 }
 
 #[cfg(test)]

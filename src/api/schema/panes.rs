@@ -138,6 +138,17 @@ pub struct LayoutSetSplitRatioParams {
     pub ratio: f32,
 }
 
+/// Target for `layout.equalize`: redistributes every pane in the tab to equal
+/// area. Target resolution mirrors `layout.export` (tab_id, or pane_id, or the
+/// active tab when both are omitted).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LayoutEqualizeParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pane_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LayoutDescription {
     pub workspace_id: String,

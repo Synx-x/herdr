@@ -210,6 +210,17 @@ impl TileLayout {
         set_ratio_at(&mut self.root, path, ratio.clamp(0.1, 0.9))
     }
 
+    /// Reset every split ratio so all leaf panes receive equal area.
+    ///
+    /// Each split's ratio is weighted by the pane count of its first subtree:
+    /// `ratio = leaves(first) / leaves(node)`. Applied recursively this gives
+    /// every leaf `total / N` of the area regardless of how unbalanced the tree
+    /// is (a naive 0.5-everywhere reset would not — it splits each node in half,
+    /// leaving deeper subtrees with less area per pane). No-op for a single pane.
+    pub fn equalize(&mut self) {
+        equalize_node(&mut self.root);
+    }
+
     /// Adjust the nearest split in the given direction for the focused pane.
     /// `delta` is positive to grow, negative to shrink.
     pub fn resize_focused(&mut self, nav: NavDirection, delta: f32, area: Rect) {
@@ -407,6 +418,27 @@ fn count_panes(node: &Node) -> usize {
     match node {
         Node::Pane(_) => 1,
         Node::Split { first, second, .. } => count_panes(first) + count_panes(second),
+    }
+}
+
+/// Set every split ratio to `leaves(first) / leaves(node)` and return this
+/// node's leaf count. A single depth-first pass equalizes the whole tree:
+/// the leaf count of each subtree is exactly the weight its area should get.
+fn equalize_node(node: &mut Node) -> usize {
+    match node {
+        Node::Pane(_) => 1,
+        Node::Split {
+            ratio,
+            first,
+            second,
+            ..
+        } => {
+            let l = equalize_node(first);
+            let r = equalize_node(second);
+            // l + r is >= 2 here, so the division is always well-defined.
+            *ratio = l as f32 / (l + r) as f32;
+            l + r
+        }
     }
 }
 
@@ -768,6 +800,59 @@ mod tests {
         assert_eq!(splits.len(), 1);
         assert_eq!(splits[0].0, Direction::Horizontal);
         assert!((splits[0].1 - 0.333).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn equalize_sets_leaf_weighted_ratios() {
+        let mut layout = sample_layout();
+
+        layout.equalize();
+
+        // Pre-order: root H (1 leaf vs 3), inner V (1 vs 2), inner H (1 vs 1).
+        let splits = split_snapshot(&layout);
+        assert_eq!(splits.len(), 3);
+        assert!((splits[0].1 - 0.25).abs() < 1e-6);
+        assert!((splits[1].1 - 1.0 / 3.0).abs() < 1e-6);
+        assert!((splits[2].1 - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn equalize_gives_equal_widths_not_naive_halves() {
+        // root H: pane1 | (H: pane2 | pane3). A naive "0.5 everywhere" reset
+        // would leave pane1 at half the width; leaf-weighting must give all
+        // three equal thirds.
+        let mut layout = TileLayout::from_saved(
+            Node::Split {
+                direction: Direction::Horizontal,
+                ratio: 0.5,
+                first: Box::new(Node::Pane(pane(1))),
+                second: Box::new(Node::Split {
+                    direction: Direction::Horizontal,
+                    ratio: 0.5,
+                    first: Box::new(Node::Pane(pane(2))),
+                    second: Box::new(Node::Pane(pane(3))),
+                }),
+            },
+            pane(1),
+        );
+
+        layout.equalize();
+
+        // Root ratio must be 1/3, not the pre-existing 1/2.
+        assert!((split_snapshot(&layout)[0].1 - 1.0 / 3.0).abs() < 1e-6);
+        // Width 99 divides into exact thirds of 33.
+        let infos = layout.panes(Rect::new(0, 0, 99, 40));
+        let width_of = |id: PaneId| {
+            infos
+                .iter()
+                .find(|i| i.id == id)
+                .expect("pane should exist")
+                .rect
+                .width
+        };
+        assert_eq!(width_of(pane(1)), 33);
+        assert_eq!(width_of(pane(2)), 33);
+        assert_eq!(width_of(pane(3)), 33);
     }
 
     #[test]
