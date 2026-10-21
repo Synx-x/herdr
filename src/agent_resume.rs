@@ -210,11 +210,94 @@ pub fn plan(source: &str, agent: &str, session_ref: &AgentSessionRef) -> Option<
         _ => return None,
     };
 
+    let mut argv = argv;
+    // A restored agent keeps the model, effort and directories it launched with.
+    argv.extend(sticky_launch_flags(agent, &session_ref.value));
+
     Some(AgentResumePlan {
         agent: agent.to_string(),
         argv,
         dedupe_key: dedupe_key(source, agent, session_ref),
     })
+}
+
+/// Launch flags that survive a resume: valued flags first, bare flags second.
+/// The resume code drops anything unlisted, so a tampered store can only re-apply known flags.
+fn sticky_flag_spec(agent: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
+    match agent {
+        "claude" => Some((
+            &[
+                "--model",
+                "--effort",
+                "--fallback-model",
+                "--add-dir",
+                "--settings",
+                "--mcp-config",
+                "--agent",
+                "--append-system-prompt",
+            ],
+            // No permission flags: a resumed session never silently regains bypass mode.
+            &[],
+        )),
+        _ => None,
+    }
+}
+
+/// Keeps only the allowed launch flags from an argv, in order. Accepts both
+/// `--flag value` and `--flag=value`.
+pub fn sanitize_launch_flags(agent: &str, args: &[String]) -> Vec<String> {
+    let Some((valued, bare)) = sticky_flag_spec(agent) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        if bare.contains(&arg) {
+            out.push(arg.to_string());
+        } else if let Some((flag, value)) = arg.split_once('=') {
+            if valued.contains(&flag) && !value.is_empty() {
+                out.push(flag.to_string());
+                out.push(value.to_string());
+            }
+        } else if valued.contains(&arg) {
+            if let Some(value) = args.get(i + 1) {
+                if !value.starts_with("--") {
+                    out.push(arg.to_string());
+                    out.push(value.clone());
+                    i += 1;
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The store the agent integration writes: {"<agent>": {"<session id>": [argv...]}}.
+pub fn launch_flags_path() -> std::path::PathBuf {
+    crate::config::state_dir().join("agent-launch-flags.json")
+}
+
+fn sticky_launch_flags(agent: &str, session_id: &str) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(launch_flags_path()) else {
+        return Vec::new();
+    };
+    let Ok(store) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let Some(args) = store
+        .get(agent)
+        .and_then(|sessions| sessions.get(session_id))
+        .and_then(|v| v.as_array())
+    else {
+        return Vec::new();
+    };
+    let args: Vec<String> = args
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    sanitize_launch_flags(agent, &args)
 }
 
 pub fn dedupe_key(source: &str, agent: &str, session_ref: &AgentSessionRef) -> String {
@@ -260,6 +343,22 @@ fn valid_session_path(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sanitize_launch_flags_keeps_only_allowed_claude_flags() {
+        let args: Vec<String> = [
+            "--permission-mode", "bypassPermissions", "--model=opus", "--effort", "high",
+            "--dangerously-skip-permissions", "--resume", "abc", "rm -rf", "--effort", "--model",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            super::sanitize_launch_flags("claude", &args),
+            vec!["--model", "opus", "--effort", "high"]
+        );
+        assert!(super::sanitize_launch_flags("codex", &args).is_empty());
+    }
+
     use super::*;
 
     fn absolute_test_path(name: &str) -> String {

@@ -3,7 +3,7 @@
 # managed by herdr; reinstalling or updating the integration overwrites this file.
 # add custom hooks beside this file instead of editing it.
 # HERDR_INTEGRATION_ID=claude
-# HERDR_INTEGRATION_VERSION=8
+# HERDR_INTEGRATION_VERSION=9
 
 set -eu
 
@@ -66,6 +66,78 @@ agent_session_path = transcript_path if isinstance(transcript_path, str) and tra
 session_start_source = hook_input.get("source") if hook_event_name == "SessionStart" else None
 if not isinstance(session_start_source, str) or not session_start_source:
     session_start_source = None
+
+# Herdr re-applies these launch flags when it resumes the session. Permission flags stay out.
+# Keep this list in step with sticky_flag_spec in src/agent_resume.rs, which filters again on read.
+STICKY_VALUED = {"--model", "--effort", "--fallback-model", "--add-dir", "--settings",
+                 "--mcp-config", "--agent", "--append-system-prompt"}
+
+
+def claude_argv():
+    pid = os.getppid()
+    for _ in range(8):
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as handle:
+                argv = [a.decode(errors="replace") for a in handle.read().split(b"\0") if a]
+            with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
+                ppid = int(handle.read().rsplit(")", 1)[1].split()[1])
+        except Exception:
+            return None
+        if argv and "claude" in argv[0]:
+            return argv[1:]
+        if ppid <= 1:
+            return None
+        pid = ppid
+    return None
+
+
+def sticky_flags(args):
+    out = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        flag, sep, value = arg.partition("=")
+        if sep and flag in STICKY_VALUED and value:
+            out.extend([flag, value])
+        elif arg in STICKY_VALUED and i + 1 < len(args) and not args[i + 1].startswith("--"):
+            out.extend([arg, args[i + 1]])
+            i += 1
+        i += 1
+    return out
+
+
+def remember_launch_flags(session):
+    args = claude_argv()
+    flags = sticky_flags(args) if args else []
+    # A bare `claude --resume <id>` has no flags, so the first launch's record stays.
+    if not flags:
+        return
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    path = os.path.join(state_home, "herdr", "agent-launch-flags.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            store = json.load(handle)
+        if not isinstance(store, dict):
+            store = {}
+    except Exception:
+        store = {}
+    sessions = store.setdefault("claude", {})
+    if sessions.get(session) == flags:
+        return
+    sessions[session] = flags
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(store, handle)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+if agent_session_id and hook_event_name == "SessionStart":
+    remember_launch_flags(agent_session_id)
+
 if agent_session_id:
     params = {
         "pane_id": pane_id,
