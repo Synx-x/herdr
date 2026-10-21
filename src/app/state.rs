@@ -603,7 +603,7 @@ impl Palette {
             "rose-pine" => Some(Self::rose_pine()),
             "rose-pine-dawn" => Some(Self::rose_pine_dawn()),
             "vesper" => Some(Self::vesper()),
-            "chartreuse" | "hermes-agent" | "hermes" | "hermes-green" => Some(Self::hermes_agent()),
+            "hermes-agent" => Some(Self::hermes_agent()),
             _ => None,
         }
     }
@@ -2584,7 +2584,8 @@ mod tests {
 
     #[test]
     fn built_in_themes_leave_sidebar_background_unset() {
-        for name in THEME_NAMES {
+        // hermes-agent uses an explicit black sidebar by design, same exclusion pattern as "terminal" above.
+        for name in THEME_NAMES.iter().filter(|name| **name != "hermes-agent") {
             let palette = Palette::from_name(name).unwrap();
             assert_eq!(
                 palette.sidebar_bg,
