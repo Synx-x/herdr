@@ -24,7 +24,7 @@ that started this fork is upstream now (`[ui] tab_bar_position = "top"|"bottom"`
   hook records launch flags.
 
 On each upstream merge, re-derive both from upstream's value. Then update the snapshot tests that pin them:
-`tests/api_ping.rs` and `tests/cli/sessions.rs` (protocol), `src/integration/tests.rs`,
+`tests/support/mod.rs` (`CURRENT_PROTOCOL`), `tests/api_ping.rs` and `tests/cli/sessions.rs` (protocol), `src/integration/tests.rs`,
 `src/api/schema/operations.rs`, `src/server/client_commands.rs` (fork digest for
 `layout.equalize`), and `docs/next/api/herdr-api.schema.json`
 (`HERDR_UPDATE_API_SCHEMA=1 cargo test --release --bin herdr api::schema::tests::generated_protocol_schema_artifact_is_current -- --exact`).
