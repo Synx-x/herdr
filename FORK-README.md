@@ -1,75 +1,37 @@
-# herdr fork: bottom tab bar (`custom/bottom-tabs`)
+# herdr fork (`custom/bottom-tabs`)
 
-Moves the workspace tab bar to the bottom of the screen. Adds `[ui] tab_bar_position = "top"|"bottom"` (default `top`, identical to upstream).
+Personal fork of https://github.com/ogulcancelik/herdr. The branch name is historical: the bottom tab bar
+that started this fork is upstream now (`[ui] tab_bar_position = "top"|"bottom"`, rendered in
+`src/client/shell/config.rs`). The fork no longer carries any tab-bar code.
 
-Base: upstream tag `v0.7.1` (https://github.com/ogulcancelik/herdr). Branch `custom/bottom-tabs`.
+## What the fork adds
 
-## Why a fork (not a plugin)
+1. **Chartreuse theme.** `Palette::hermes_agent()` in `src/app/state.rs`, registered as `hermes-agent` in
+   `src/config/theme.rs` with the aliases `chartreuse`, `hermes`, and `hermes-green`. The fork default theme is
+   `chartreuse` (`theme_runtime_config` in `src/app/mod.rs`).
+2. **Pane equalize.** The `layout.equalize` API method (`src/app/api/layouts.rs`, `Layout::equalize` in
+   `src/layout.rs`) and the `equalize_panes` keybind (default `prefix+=`). The client shell maps the key to the
+   method in `src/client/shell/actions.rs`. A default split (no `--ratio`) also equalizes the tab
+   (`src/workspace/tab.rs`).
+3. **Sticky Claude launch flags on resume.** The Claude hook records allowlisted launch flags per session in
+   `$XDG_STATE_HOME/herdr/agent-launch-flags.json`. `agent_resume::plan` re-applies them after a second filter.
+   Permission flags are never sticky.
 
-herdr's plugin system (`herdr-plugin.toml`: panes / actions / event-hooks / link-handlers) cannot touch core chrome layout. Tab bar position is computed in `compute_view_internal` (`src/ui.rs`, the `split_tab_and_terminal` call site). Only a source change moves it. Verified: no tab-position key in `herdr --default-config`; plugin manifest handling is `src/plugin_command.rs` / `src/plugin_paths.rs`.
+## Version numbers the fork owns
 
-## Merge-safe design
+- `PROTOCOL_VERSION` is upstream + 1 (`src/protocol/wire.rs`), because the fork adds a wire method.
+- `CLAUDE_INTEGRATION_VERSION` is upstream + 1 (`src/integration/mod.rs` and the hook header), because the fork
+  hook records launch flags.
 
-All *behavior* lives in two new, upstream-nonexistent items that cannot merge-conflict:
-- `TabBarPosition` enum — new block in `src/config/model.rs` (after `ToastHerdrPosition`)
-- `split_tab_and_terminal()` — new fn in `src/ui.rs` (before `compute_view_internal`) holding the layout flip
+On each upstream merge, re-derive both from upstream's value. Then update the snapshot tests that pin them:
+`src/integration/tests.rs`, `src/api/schema/operations.rs`, `src/server/client_commands.rs` (fork digest for
+`layout.equalize`), and `docs/next/api/herdr-api.schema.json`
+(`HERDR_UPDATE_API_SCHEMA=1 cargo test --release --bin herdr api::schema::tests::generated_protocol_schema_artifact_is_current -- --exact`).
 
-The rest is 8 one-line mechanical adds, each mirroring the existing `pane_borders` field flow:
-- `src/config/model.rs`: `UiConfig` field + `Default` impl
-- `src/config.rs`: `pub use` re-export list (+1 token)
-- `src/app/state.rs`: `AppState` field (`pub tab_bar_position`) + `Default`
-- `src/app/mod.rs`: `App::new` copy (`config.ui.tab_bar_position`) + `apply_live_config` reload copy
-- `src/main.rs`: `DEFAULT_CONFIG` template comment
+## Sync, build, install
 
-If upstream touches an adjacent line, resolution is "keep both", never a logic merge.
+Run `~/.local/bin/herdr-fork-sync.sh`. It merges `origin/master`, builds, tests, and installs to
+`~/.local/bin/herdr`. It needs Zig 0.16.0 (`vendor/libghostty-vt/build.zig.zon`, `.minimum_zig_version`) in
+`~/.local/opt/zig-x86_64-linux-0.16.0`. It builds into `~/.cache/herdr-fork-target`, off the dusk disk.
 
-Rebase onto a new release:
-```
-git fetch --tags origin
-git rebase v0.7.X
-```
-
-## Build
-
-System zig must be **0.15.2**: vendored libghostty-vt pins it at `vendor/libghostty-vt/build.zig.zon:6` (`.minimum_zig_version = "0.15.2"`), and zig 0.16 breaks the build (std `Dir` API arg-count change, observed at `build.zig:27:62`). The nix package also pins `zig_0_15` (`nix/package.nix:8,88`). Use a local zig without touching the system:
-```
-ZIG=/path/to/zig-0.15.2/zig cargo build --release --locked
-```
-`build.rs` honors the `ZIG` env var (`src/build.rs:60`: `env::var("ZIG").unwrap_or_else(|_| "zig".into())`). Official zig 0.15.2 tarball: https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
-
-## Activate
-
-`~/.config/herdr/config.toml`:
-```toml
-[ui]
-tab_bar_position = "bottom"
-```
-
-## Roll out to a RUNNING server without killing panes
-
-herdr has live handoff: a new local binary takes over the running server's sessions, transferring pane PTY file descriptors so child processes never restart. Subcommand (verified via `herdr server live-handoff --help`):
-```
-herdr server live-handoff [--import-exe <path>] [--expected-protocol <n>] [--expected-version <version>]
-```
-
-Procedure:
-```
-# 1. place the built binary over the installed one (atomic rename, same as `herdr update` does at src/update.rs:622)
-install -m755 target/release/herdr ~/.local/bin/herdr
-
-# 2. hand the live server off to it (panes survive via SCM_RIGHTS fd passing)
-herdr server live-handoff --import-exe ~/.local/bin/herdr
-
-# 3. apply the new config live
-herdr server reload-config
-```
-
-Same version (0.7.1) and protocol, so the optional `--expected-version` / `--expected-protocol` gates are not needed: they reject only when supplied and mismatched (`src/server/handoff.rs:40-41` are `Option`, checked with `is_some_and` at lines 238-254). A plain `herdr server stop` / restart kills panes (`src/update.rs:1015`: "Stopping exits pane processes."); `live-handoff` does not.
-
-## Revert
-
-```
-install -m755 /path/to/upstream-herdr ~/.local/bin/herdr
-herdr server live-handoff --import-exe ~/.local/bin/herdr
-```
-Or set `tab_bar_position = "top"` (or remove it) and `herdr server reload-config` — no rebuild needed to return to the top bar (reload wiring at `src/app/mod.rs` `apply_live_config`).
+Full background: `/home/pc/docs/herdr-custom-fork-build.md`.
